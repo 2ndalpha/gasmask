@@ -159,4 +159,25 @@ static void runLoopDrain(NSTimeInterval seconds)
     XCTAssertNotNil([self.controller editorWindowForTesting]);
 }
 
+#pragma mark - Update feed configuration
+
+- (void)testPlaceholderUpdateKeyIsNotUsable
+{
+    XCTAssertFalse([ApplicationController isUsableUpdateKey:@"REPLACE_WITH_EDDSA_PUBLIC_KEY"]);
+    XCTAssertFalse([ApplicationController isUsableUpdateKey:@"  REPLACE_WITH_EDDSA_PUBLIC_KEY\n"]);
+}
+
+- (void)testMissingOrEmptyUpdateKeyIsNotUsable
+{
+    XCTAssertFalse([ApplicationController isUsableUpdateKey:nil]);
+    XCTAssertFalse([ApplicationController isUsableUpdateKey:@""]);
+    XCTAssertFalse([ApplicationController isUsableUpdateKey:@"   "]);
+    XCTAssertFalse([ApplicationController isUsableUpdateKey:@42]);
+}
+
+- (void)testRealUpdateKeyIsUsable
+{
+    XCTAssertTrue([ApplicationController isUsableUpdateKey:@"pfIShU4dEXqPd5ObYNfDBiQWcXozk7estwzTnF9BamQ="]);
+}
+
 @end

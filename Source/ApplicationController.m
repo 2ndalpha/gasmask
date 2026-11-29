@@ -45,6 +45,9 @@
 - (void)createHostsFileFromLocalURL:(NSURL*)url;
 @end
 
+static NSString * const SparklePublicKeyInfoKey = @"SUPublicEDKey";
+static NSString * const SparklePublicKeyPlaceholder = @"REPLACE_WITH_EDDSA_PUBLIC_KEY";
+
 @implementation ApplicationController
 
 
@@ -64,7 +67,7 @@ static ApplicationController *sharedInstance = nil;
 		shouldQuit = YES;
 
 		BOOL isTesting = NSClassFromString(@"XCTestCase") != nil;
-		if (!isTesting) {
+		if (!isTesting && [ApplicationController isUpdateFeedConfigured]) {
 			_updaterController = [[SPUStandardUpdaterController alloc]
 								  initWithStartingUpdater:YES
 								  updaterDelegate:nil
@@ -80,6 +83,22 @@ static ApplicationController *sharedInstance = nil;
 		return self;
 	}
     return sharedInstance;
+}
+
+// The updater only starts when the bundle carries a real EdDSA public key.
+// Without one Sparkle cannot verify downloads, so update checks stay off.
++ (BOOL)isUpdateFeedConfigured
+{
+	return [self isUsableUpdateKey:[[NSBundle mainBundle] objectForInfoDictionaryKey:SparklePublicKeyInfoKey]];
+}
+
++ (BOOL)isUsableUpdateKey:(id)key
+{
+	if (![key isKindOfClass:[NSString class]]) {
+		return NO;
+	}
+	NSString *trimmed = [key stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+	return [trimmed length] > 0 && ![trimmed isEqualToString:SparklePublicKeyPlaceholder];
 }
 
 - (SPUUpdater *)updater
@@ -171,8 +190,12 @@ static ApplicationController *sharedInstance = nil;
 {
 	(void)[GlobalShortcuts shared]; // Register global hotkeys
 
-	checkForUpdatesMenuItem.target = _updaterController;
-	checkForUpdatesMenuItem.action = @selector(checkForUpdates:);
+	if (_updaterController) {
+		checkForUpdatesMenuItem.target = _updaterController;
+		checkForUpdatesMenuItem.action = @selector(checkForUpdates:);
+	} else {
+		checkForUpdatesMenuItem.hidden = YES;
+	}
 
 	[NSApp setServicesProvider:self];
 
