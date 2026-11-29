@@ -22,4 +22,8 @@
 
 - (void)convertToCurrent;
 
+/// Root commands that undo the version 0.4 layout. `linkTarget` is the file the
+/// system hosts file links to, or nil when it is already a regular file.
++ (NSArray<NSArray<NSString *> *> *)version04CleanupCommandsWithLinkTarget:(NSString *)linkTarget;
+
 @end

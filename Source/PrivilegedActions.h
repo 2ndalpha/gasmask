@@ -1,5 +1,5 @@
 /***************************************************************************
- *   Copyright (C) 2009-2010 by Clockwise   *
+ *   Copyright (C) 2009-2013 by Clockwise   *
  *   copyright@clockwise.ee   *
  *                                                                         *
  *   This program is free software; you can redistribute it and/or modify  *
@@ -20,11 +20,25 @@
 
 @interface PrivilegedActions : NSObject
 
-+ (BOOL)authorized;
-+ (BOOL)authorize;
-+ (BOOL)authorizeWithPrompt:(NSString*)prompt;
-+ (BOOL)removeFile:(NSString*)path;
-+ (BOOL)copyFile:(NSString*)source to:(NSString*)destination;
-+ (BOOL)makeWritableForCurrentUser:(NSString*)path prompt:(NSString*)prompt;
+/// Runs the commands as root in a single shell invocation, asking the user for
+/// an administrator password once. Each command is an argument vector whose
+/// first element is the absolute path of the tool. Commands run in order and
+/// stop at the first failure. Returns NO if the user cancels or a command fails.
++ (BOOL)runCommands:(NSArray<NSArray<NSString *> *> *)commands prompt:(NSString *)prompt;
+
++ (BOOL)makeWritableForCurrentUser:(NSString *)path prompt:(NSString *)prompt;
+
++ (NSArray<NSString *> *)removeCommandForPath:(NSString *)path;
++ (NSArray<NSString *> *)copyCommandFrom:(NSString *)source to:(NSString *)destination;
++ (NSArray<NSString *> *)moveCommandFrom:(NSString *)source to:(NSString *)destination;
++ (NSArray<NSString *> *)makeWritableCommandForPath:(NSString *)path user:(NSString *)user;
+
+/// Building blocks, exposed for tests.
++ (NSString *)shellQuote:(NSString *)argument;
++ (NSString *)shellCommandForCommands:(NSArray<NSArray<NSString *> *> *)commands;
++ (NSString *)appleScriptSourceForShellCommand:(NSString *)shellCommand
+										prompt:(NSString *)prompt
+									privileged:(BOOL)privileged;
++ (BOOL)runAppleScriptSource:(NSString *)source;
 
 @end

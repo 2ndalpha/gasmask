@@ -20,109 +20,129 @@
 
 #import "PrivilegedActions.h"
 
-static BOOL authorized;
-static AuthorizationRef authorizationRef;
-
-@interface PrivilegedActions (Private)
-+(BOOL)execute:(const char *)command withArguments:(char *const *)arguments;
-@end
+static NSString * const RemoveTool = @"/bin/rm";
+static NSString * const CopyTool = @"/bin/cp";
+static NSString * const MoveTool = @"/bin/mv";
+static NSString * const ChmodTool = @"/bin/chmod";
+static NSString * const EndOfOptions = @"--";
+static NSString * const CommandSeparator = @" && ";
+static NSString * const TestCaseClassName = @"XCTestCase";
 
 @implementation PrivilegedActions
 
-+(BOOL)removeFile:(NSString*)path
++ (BOOL)runCommands:(NSArray<NSArray<NSString *> *> *)commands prompt:(NSString *)prompt
 {
-	if (![self authorized] && ![self authorize]) {
+	if ([commands count] == 0) {
+		return YES;
+	}
+	// Unit tests must never raise an administrator password dialog.
+	if (NSClassFromString(TestCaseClassName) != nil) {
 		return NO;
 	}
-	
-	const char * arguments[] = {"-fr", [path UTF8String], NULL};
-	return [self execute:"/bin/rm" withArguments: (char **)arguments];
+
+	NSString *shellCommand = [self shellCommandForCommands:commands];
+	logDebug(@"Running privileged command: %@", shellCommand);
+
+	NSString *source = [self appleScriptSourceForShellCommand:shellCommand prompt:prompt privileged:YES];
+	return [self runAppleScriptSource:source];
 }
 
-+ (BOOL)copyFile:(NSString*)source to:(NSString*)destination
++ (BOOL)makeWritableForCurrentUser:(NSString *)path prompt:(NSString *)prompt
 {
-	if (![self authorized] && ![self authorize]) {
-		return NO;
-	}
-	
-	const char * arguments[] = {[source UTF8String], [destination UTF8String], NULL};
-	return [self execute:"/bin/cp" withArguments: (char **)arguments];
-}
-
-+ (BOOL)makeWritableForCurrentUser:(NSString*)path prompt:(NSString*)prompt
-{
-	if (![self authorized] && ![self authorizeWithPrompt:prompt]) {
-		return NO;
-	}
-	
 	logDebug(@"Making %@ writable for user %@", path, NSUserName());
-	
-	NSMutableString *arg = [NSMutableString new];
-    [arg appendString:@"user:"];
-	[arg appendString:NSUserName()];
-	[arg appendString:@":allow write"];
-	
-	const char * arguments[] = {"+a", [arg UTF8String], [path UTF8String], NULL};
-	return [self execute:"/bin/chmod" withArguments: (char **)arguments];
+	return [self runCommands:@[[self makeWritableCommandForPath:path user:NSUserName()]] prompt:prompt];
 }
 
-+(BOOL)authorized
++ (NSArray<NSString *> *)removeCommandForPath:(NSString *)path
 {
-	return authorized;
+	return @[RemoveTool, @"-fr", EndOfOptions, path];
 }
 
-+(BOOL)authorize
++ (NSArray<NSString *> *)copyCommandFrom:(NSString *)source to:(NSString *)destination
 {
-	return [self authorizeWithPrompt:nil];
+	return @[CopyTool, EndOfOptions, source, destination];
 }
-+ (BOOL)authorizeWithPrompt:(NSString*)prompt
+
++ (NSArray<NSString *> *)moveCommandFrom:(NSString *)source to:(NSString *)destination
 {
-	OSStatus status;
-	AuthorizationFlags flags = kAuthorizationFlagDefaults;
-	
-	status = AuthorizationCreate(NULL, kAuthorizationEmptyEnvironment, flags, &authorizationRef);
-	if (status != errAuthorizationSuccess) {
-		logDebug(@"Failed to Authorize");
-		authorized = NO;
-		return authorized;
+	return @[MoveTool, @"-f", EndOfOptions, source, destination];
+}
+
++ (NSArray<NSString *> *)makeWritableCommandForPath:(NSString *)path user:(NSString *)user
+{
+	NSString *entry = [NSString stringWithFormat:@"user:%@:allow write", user];
+	return @[ChmodTool, @"+a", entry, path];
+}
+
+// Wraps the argument in single quotes, the only shell quoting in which no
+// character is special. An embedded single quote closes the quoting, adds an
+// escaped quote and reopens it.
++ (NSString *)shellQuote:(NSString *)argument
+{
+	NSString *escaped = [argument stringByReplacingOccurrencesOfString:@"'" withString:@"'\\''"];
+	return [NSString stringWithFormat:@"'%@'", escaped];
+}
+
++ (NSString *)shellCommandForCommands:(NSArray<NSArray<NSString *> *> *)commands
+{
+	NSMutableArray<NSString *> *lines = [NSMutableArray arrayWithCapacity:[commands count]];
+	for (NSArray<NSString *> *command in commands) {
+		NSMutableArray<NSString *> *words = [NSMutableArray arrayWithCapacity:[command count]];
+		for (NSString *word in command) {
+			[words addObject:[self shellQuote:word]];
+		}
+		[lines addObject:[words componentsJoinedByString:@" "]];
 	}
-	
-	AuthorizationItem items = {kAuthorizationRightExecute, 0, NULL, 0};
-	AuthorizationRights rights = {1, &items};
-	
-    AuthorizationItem authPrompt = {kAuthorizationEnvironmentPrompt, [prompt length], (void *)[prompt UTF8String], 0};
-	AuthorizationEnvironment environment = { 1, &authPrompt };
-	
-	flags = kAuthorizationFlagDefaults |
-	kAuthorizationFlagInteractionAllowed |
-	kAuthorizationFlagPreAuthorize |
-	kAuthorizationFlagExtendRights;
-	
-	status = AuthorizationCopyRights (authorizationRef, &rights, &environment, flags, NULL);
-	
-	if (status != errAuthorizationSuccess) {
-		logDebug(@"Failed to Authorize");
-		authorized = NO;
-		return authorized;
-	}
-	
-	authorized = YES;
-	return authorized;
+	return [lines componentsJoinedByString:CommandSeparator];
 }
 
-@end
-
-@implementation PrivilegedActions(Private)
-
-+(BOOL)execute:(const char *)command withArguments:(char *const *)arguments
++ (NSString *)appleScriptSourceForShellCommand:(NSString *)shellCommand
+										prompt:(NSString *)prompt
+									privileged:(BOOL)privileged
 {
-	AuthorizationFlags flags = kAuthorizationFlagDefaults;
-	
-	OSStatus status = AuthorizationExecuteWithPrivileges(authorizationRef, command, flags, (char **)arguments, NULL);
-	
-	[NSThread sleepForTimeInterval:1];
-	
-	return status == errAuthorizationSuccess;
+	NSMutableString *source = [NSMutableString stringWithFormat:@"do shell script %@",
+							   [self appleScriptStringLiteral:shellCommand]];
+	if (privileged) {
+		if ([prompt length] > 0) {
+			[source appendFormat:@" with prompt %@", [self appleScriptStringLiteral:prompt]];
+		}
+		[source appendString:@" with administrator privileges"];
+	}
+	return source;
+}
+
+// Backslash and double quote are the only characters an AppleScript string
+// literal treats specially. Line breaks are spliced in as constants so the
+// literal stays on one line.
++ (NSString *)appleScriptStringLiteral:(NSString *)string
+{
+	NSString *escaped = [string stringByReplacingOccurrencesOfString:@"\\" withString:@"\\\\"];
+	escaped = [escaped stringByReplacingOccurrencesOfString:@"\"" withString:@"\\\""];
+	escaped = [escaped stringByReplacingOccurrencesOfString:@"\r" withString:@"\" & return & \""];
+	escaped = [escaped stringByReplacingOccurrencesOfString:@"\n" withString:@"\" & linefeed & \""];
+	return [NSString stringWithFormat:@"\"%@\"", escaped];
+}
+
+// NSAppleScript is only safe on the main thread.
++ (BOOL)runAppleScriptSource:(NSString *)source
+{
+	__block BOOL succeeded = NO;
+	void (^run)(void) = ^{
+		NSDictionary *errorInfo = nil;
+		NSAppleScript *script = [[NSAppleScript alloc] initWithSource:source];
+		NSAppleEventDescriptor *result = [script executeAndReturnError:&errorInfo];
+		succeeded = result != nil;
+		if (!succeeded) {
+			logError(@"Command failed: %@", errorInfo[NSAppleScriptErrorMessage]);
+		}
+	};
+
+	if ([NSThread isMainThread]) {
+		run();
+	} else {
+		dispatch_sync(dispatch_get_main_queue(), run);
+	}
+	return succeeded;
 }
 
 @end
