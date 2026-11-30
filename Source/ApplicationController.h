@@ -37,6 +37,9 @@
 
 @property (nonatomic, readonly) SPUUpdater *updater;
 
++ (BOOL)isUpdateFeedConfigured;
++ (BOOL)isUsableUpdateKey:(id)key;
+
 - (IBAction)openPreferencesWindow:(id)sender;
 - (IBAction)displayAboutBox:(id)sender;
 - (IBAction)reportBugs:(id)sender;

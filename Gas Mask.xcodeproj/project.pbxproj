@@ -133,6 +133,7 @@
 		CC000002000000000000CC01 /* GlobalShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC000001000000000000CC01 /* GlobalShortcuts.swift */; };
 		CC2B3C4D5E6F000100000040 /* NodeTests.m in Sources */ = {isa = PBXBuildFile; fileRef = CC2B3C4D5E6F000100000010 /* NodeTests.m */; };
 		CC2B3C4D5E6F000100000041 /* HostsTests.m in Sources */ = {isa = PBXBuildFile; fileRef = CC2B3C4D5E6F000100000011 /* HostsTests.m */; };
+		CC2B3C4D5E6F0001000000A1 /* PrivilegedActionsTests.m in Sources */ = {isa = PBXBuildFile; fileRef = CC2B3C4D5E6F0001000000A2 /* PrivilegedActionsTests.m */; };
 		CC2B3C4D5E6F000100000042 /* HostsGroupTests.m in Sources */ = {isa = PBXBuildFile; fileRef = CC2B3C4D5E6F000100000012 /* HostsGroupTests.m */; };
 		CC2B3C4D5E6F000100000043 /* AbstractHostsControllerTests.m in Sources */ = {isa = PBXBuildFile; fileRef = CC2B3C4D5E6F000100000013 /* AbstractHostsControllerTests.m */; };
 		CC2B3C4D5E6F000100000044 /* ApplicationControllerTests.m in Sources */ = {isa = PBXBuildFile; fileRef = CC2B3C4D5E6F000100000014 /* ApplicationControllerTests.m */; };
@@ -349,6 +350,7 @@
 		CC000001000000000000CC01 /* GlobalShortcuts.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = GlobalShortcuts.swift; path = Source/Swift/GlobalShortcuts.swift; sourceTree = "<group>"; };
 		CC2B3C4D5E6F000100000010 /* NodeTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = NodeTests.m; sourceTree = "<group>"; };
 		CC2B3C4D5E6F000100000011 /* HostsTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = HostsTests.m; sourceTree = "<group>"; };
+		CC2B3C4D5E6F0001000000A2 /* PrivilegedActionsTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = PrivilegedActionsTests.m; sourceTree = "<group>"; };
 		CC2B3C4D5E6F000100000012 /* HostsGroupTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = HostsGroupTests.m; sourceTree = "<group>"; };
 		CC2B3C4D5E6F000100000013 /* AbstractHostsControllerTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = AbstractHostsControllerTests.m; sourceTree = "<group>"; };
 		CC2B3C4D5E6F000100000014 /* ApplicationControllerTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ApplicationControllerTests.m; sourceTree = "<group>"; };
@@ -813,6 +815,7 @@
 				FF000005000000000000FF01 /* AboutBoxPresenterTests.swift */,
 				CC2B3C4D5E6F000100000010 /* NodeTests.m */,
 				CC2B3C4D5E6F000100000011 /* HostsTests.m */,
+				CC2B3C4D5E6F0001000000A2 /* PrivilegedActionsTests.m */,
 				CC2B3C4D5E6F000100000012 /* HostsGroupTests.m */,
 				CC2B3C4D5E6F000100000013 /* AbstractHostsControllerTests.m */,
 				CC2B3C4D5E6F000100000014 /* ApplicationControllerTests.m */,
@@ -1072,6 +1075,7 @@
 			files = (
 				CC2B3C4D5E6F000100000040 /* NodeTests.m in Sources */,
 				CC2B3C4D5E6F000100000041 /* HostsTests.m in Sources */,
+				CC2B3C4D5E6F0001000000A1 /* PrivilegedActionsTests.m in Sources */,
 				CC2B3C4D5E6F000100000042 /* HostsGroupTests.m in Sources */,
 				CC2B3C4D5E6F000100000043 /* AbstractHostsControllerTests.m in Sources */,
 				CC2B3C4D5E6F000100000044 /* ApplicationControllerTests.m in Sources */,

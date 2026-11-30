@@ -45,3 +45,7 @@ A great source of curated hosts files can be found at https://github.com/StevenB
 
 ## Building Gas Mask
 Gas Mask can be built with Xcode 15 or later.
+
+To build a native Apple silicon (arm64) release, run `./build-arm.sh`. The app is written to `build/Build/Products/Release`.
+
+Automatic updates stay disabled until `SUPublicEDKey` in `Info.plist` holds a real Sparkle EdDSA public key.

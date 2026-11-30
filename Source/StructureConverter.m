@@ -26,11 +26,12 @@
 #define Version04DataDirectory @"/etc/gasmask/"
 #define HostsOriginalLocation @"/etc/hosts"
 
+static NSString * const RestoredHostsSuffix = @".gasmask-restore";
+static NSString * const Version04ConversionPrompt = @"Gas Mask needs to convert data from version 0.4.\n";
+
 @interface StructureConverter(Private)
 - (BOOL)isVersion04Structure;
 - (BOOL)isOriginalStructure;
-- (void)restoreOriginalHostsFile;
-- (void)remove04DataDirectory;
 - (void)copy04FilesToDataDirectory;
 - (void)createDataFolders;
 - (void)createDataFolder:(NSString*)path;
@@ -54,9 +55,17 @@
 	if ([self isVersion04Structure]) {
 		logDebug(@"Has version 0.4 structure");
 		
-		[PrivilegedActions authorizeWithPrompt:@"Gas Mask needs to convert data from version 0.4.\n"];
-		
-		if (![PrivilegedActions authorized]) {
+		// Copying needs no privileges and is safe to repeat, so it goes first.
+		// Everything that needs root then runs behind a single password prompt.
+		[self copy04FilesToDataDirectory];
+
+		NSString *linkTarget = [[NSFileManager defaultManager] destinationOfSymbolicLinkAtPath:HostsOriginalLocation error:nil];
+		if (linkTarget == nil) {
+			[self copyOriginalHostsFileToDataDirectory];
+		}
+
+		NSArray *commands = [StructureConverter version04CleanupCommandsWithLinkTarget:linkTarget];
+		if (![PrivilegedActions runCommands:commands prompt:Version04ConversionPrompt]) {
 			NSAlert *alert = [NSAlert
 				alertWithMessageText:@"Unable to Convert From Version 0.4"
 				defaultButton:nil
@@ -66,15 +75,27 @@
 			[alert runModal];
 			[[NSApplication sharedApplication] terminate:self];
 		}
-		
-		[self restoreOriginalHostsFile];
-		[self copy04FilesToDataDirectory];
-		[self remove04DataDirectory];
 	}
 	else if (originalStructure) {
 		logDebug(@"Original structure");
 		[self copyOriginalHostsFileToDataDirectory];
 	}
+}
+
+// Version 0.4 replaced the system hosts file with a symbolic link into its own
+// data directory. Put a real file back, then drop the old directory. The copy
+// lands beside the hosts file and is moved over the link, so the system is
+// never left without a hosts file if a step fails.
++ (NSArray<NSArray<NSString *> *> *)version04CleanupCommandsWithLinkTarget:(NSString *)linkTarget
+{
+	NSMutableArray<NSArray<NSString *> *> *commands = [NSMutableArray array];
+	if (linkTarget != nil) {
+		NSString *staged = [HostsOriginalLocation stringByAppendingString:RestoredHostsSuffix];
+		[commands addObject:[PrivilegedActions copyCommandFrom:linkTarget to:staged]];
+		[commands addObject:[PrivilegedActions moveCommandFrom:staged to:HostsOriginalLocation]];
+	}
+	[commands addObject:[PrivilegedActions removeCommandForPath:Version04DataDirectory]];
+	return commands;
 }
 
 @end
@@ -91,25 +112,6 @@
 {
 	NSFileManager *manager = [NSFileManager defaultManager];
 	return ![manager fileExistsAtPath:[FileUtil dataDirectory]];
-}
-
-- (void)restoreOriginalHostsFile
-{
-	NSFileManager *manager = [NSFileManager defaultManager];
-	NSString *source = [manager destinationOfSymbolicLinkAtPath:HostsOriginalLocation error:nil];
-	
-	if (source == nil) {
-		[self copyOriginalHostsFileToDataDirectory];
-	}
-	else {
-		[PrivilegedActions removeFile:HostsOriginalLocation];
-		[PrivilegedActions copyFile:source to:HostsOriginalLocation];
-	}
-}
-
-- (void)remove04DataDirectory
-{
-	[PrivilegedActions removeFile:Version04DataDirectory];
 }
 
 - (void)copy04FilesToDataDirectory
